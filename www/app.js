@@ -546,6 +546,7 @@ function gamesHtml() {
     else {
       // beaucoup de jeux : filtre par console + recherche, affichage par paquets
       const cores = [...new Set(todo.map((c) => c.core))];
+      if (!cores.includes('pcsx_rearmed')) cores.push('pcsx_rearmed'); // PlayStation toujours visible, même sans jeu
       if (cores.length > 1 || todo.length > 40) {
         h += `<div class="cfil">${['', ...cores].map((k) => `<button class="btn-sm${(S.cf || '') === k ? ' on' : ''}" data-a="cf" data-c="${k}">${k ? esc((CORES[k] || {}).n || k) + ' · ' + todo.filter((c) => c.core === k).length : 'Tout · ' + todo.length}</button>`).join('')}</div>`;
         h += `<div class="field">${ic('search')}<input id="cq" type="search" placeholder="Rechercher un jeu" value="${esc(S.cq || '')}" autocapitalize="off" spellcheck="false"></div>`;
@@ -559,7 +560,7 @@ S.cmax = 120;
 function cloudGrid(todo) {
   const q = (S.cq || '').toLowerCase().trim();
   const list = todo.filter((c) => (!S.cf || c.core === S.cf) && (!q || c.name.toLowerCase().includes(q) || c.file.toLowerCase().includes(q)));
-  if (!list.length) return `<div class="empty">${ic('info')}Aucun jeu trouvé.</div>`;
+  if (!list.length) return `<div class="empty">${ic('info')}${S.cf === 'pcsx_rearmed' && !q ? 'Aucun jeu PlayStation dans ton cloud pour l’instant. Mets-les dans un dossier « Playstation/Playstation 1 » (ou PS1, PSX) : .chd, .pbp ou .zip (cue + bin).' : 'Aucun jeu trouvé.'}</div>`;
   const shown = list.slice(0, S.cmax);
   return `<div class="gmg">${shown.map((c) => romCard(c, `<i class="gm-dl">${S.dl[c.path] ? (S.dl[c.path].total ? Math.floor((S.dl[c.path].got / S.dl[c.path].total) * 100) + ' %' : '…') : '⬇'}</i>`)).join('')}</div>` + (list.length > shown.length ? `<button class="btn-sm cmore" data-a="cmore">Afficher plus (${list.length - shown.length} restants)</button>` : '');
 }
