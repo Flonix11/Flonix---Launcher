@@ -637,7 +637,10 @@ async function cloudDownload(c) {
       try { await P.FileTransfer.downloadFile({ url, path: uri, headers, progress: true, connectTimeout: 20000, readTimeout: 120000 }); }
       catch (e) { const st = e && e.data && e.data.httpStatus; throw new Error(st ? 'Erreur ' + st : (e && e.message) || 'connexion coupée'); }
       S.dl[c.path].phase = 'save'; dlDock();
-      blob = await (await fetch(Cap.convertFileSrc(uri))).blob();
+      try { blob = await (await fetch(Cap.convertFileSrc(uri))).blob(); } catch { blob = null; }
+      // secours (iPhone) : lecture directe du fichier si l'adresse locale n'a pas tout rendu
+      if (!blob || (c.size && blob.size !== c.size)) blob = b64ToBlob((await P.Filesystem.readFile({ directory: 'CACHE', path: tmp })).data);
+      if (c.size && blob.size !== c.size) throw new Error(`fichier incomplet (${mb(blob.size)} sur ${mb(c.size)})`);
     } else if (P.CapacitorHttp) { const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', readTimeout: 600000 }); if (r.status !== 200) throw new Error('Erreur ' + r.status); blob = typeof r.data === 'string' ? b64ToBlob(r.data) : r.data; }
     else { // navigateur : lecture morceau par morceau
       const r = await fetch(url, { headers }); if (!r.ok) throw new Error('Erreur ' + r.status);
