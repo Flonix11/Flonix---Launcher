@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#07050f">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob: capacitor: http://localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; img-src 'self' https: data: blob:">
+  <title>Flonix</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="bgfx"><i></i><i></i><i></i></div>
+  <div id="app"></div>
+  <!-- écran de connexion à distance -->
+  <div id="rv" hidden>
+    <video id="rv-v" autoplay playsinline muted></video>
+    <div id="rv-cursor"></div>
+    <div id="rv-top">
+      <span class="dot" id="rv-dot"></span><span id="rv-t">Connexion…</span>
+      <button id="rv-stop" aria-label="Fermer le jeu" hidden></button>
+      <button id="rv-gm" aria-label="Mes jeux" hidden></button>
+      <button id="rv-kb" aria-label="Clavier"></button>
+      <button id="rv-snd" aria-label="Son"></button>
+      <button id="rv-q" class="q" aria-label="Quitter"></button>
+    </div>
+    <div id="rv-keys" hidden>
+      <input id="rv-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Écris ici…">
+      <button data-k="Enter">Entrée</button><button data-k="Backspace">⌫</button><button data-k="Escape">Échap</button><button data-k="Tab">Tab</button>
+    </div>
+    <div id="rv-games" hidden><div class="gh"><b>Mes jeux</b><small>Touche un jeu : il se lance sur ton PC</small><button id="rv-gx" aria-label="Fermer"></button></div><div class="gf" id="rv-gf"></div><div class="gg" id="rv-gl"></div></div>
+    <div id="rv-wait"><div><div class="spin" id="rv-spin"></div><h2 id="rv-wt">Connexion…</h2><p id="rv-ws"></p><button id="rv-wq" class="btn-sm">Fermer</button></div></div>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

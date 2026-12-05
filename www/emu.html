@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Flonix – Jeu</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, Roboto, sans-serif; color: #fff; }
+    [hidden] { display: none !important; }
+    #game { position: absolute; inset: 0; }
+    #back { position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 100; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); background: rgba(10,8,20,.6); color: #fff; font-size: 18px; display: grid; place-items: center; opacity: .55; }
+    #msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 35%, #231a4a, #000 72%); z-index: 50; }
+    #msg h2 { margin: 0 0 8px; } #msg p { opacity: .7; }
+    #msg button { margin-top: 16px; font: inherit; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 10px 18px; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <button id="back" aria-label="Retour">✕</button>
+  <div id="msg" hidden><div><h2 id="msg-t"></h2><p id="msg-s"></p><button id="msg-b">Retour</button></div></div>
+  <script src="emu.js"></script>
+</body>
+</html>

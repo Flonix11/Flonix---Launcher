@@ -1,0 +1,51 @@
+# Construit l'appli Flonix pour iPhone (.ipa non signée) sur un Mac de GitHub.
+# La signature se fait ensuite sur le PC avec Sideloadly + l'Apple ID de l'utilisateur (valable 7 jours).
+name: Flonix iPhone (.ipa)
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [iphone]
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Xcode le plus récent
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Xcode : $X"; sudo xcode-select -s "$X"; xcodebuild -version
+      - run: npm ci
+      - name: Adresse + clé du serveur (secret du dépôt, jamais dans le code)
+        env: { FLONIX_URL: '${{ secrets.FLONIX_URL }}', FLONIX_KEY: '${{ secrets.FLONIX_KEY }}' }
+        run: |
+          test -n "$FLONIX_KEY" || { echo "Secret FLONIX_KEY manquant"; exit 1; }
+          node -e "require('fs').writeFileSync('www/config.js','window.FLONIX_CFG = '+JSON.stringify({url:process.env.FLONIX_URL||'https://salons.flonix.ch',key:process.env.FLONIX_KEY})+';
+')"
+      - name: Projet iOS
+        run: npx cap add ios && npx cap sync ios
+      - name: Icône, nom, version
+        run: |
+          set -e
+          ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          sips -s format jpeg www/logo.png --out /tmp/icon.jpg >/dev/null   # iOS refuse la transparence
+          sips -s format png -z 1024 1024 /tmp/icon.jpg --out "$ICON" >/dev/null
+          PL=ios/App/App/Info.plist
+          V=$(node -p "require('./package.json').version")
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Flonix" "$PL" || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Flonix" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PL" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Flonix se connecte directement à tes PC sur le réseau.'" "$PL" || true
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $V;/g; s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g" ios/App/App.xcodeproj/project.pbxproj
+      - name: Construction (sans signature)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          test -d build/Build/Products/Release-iphoneos/App.app
+      - name: Paquet .ipa
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Flonix.ipa Payload && ls -lh Flonix.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: Flonix-iPhone, path: Flonix.ipa, retention-days: 30 }

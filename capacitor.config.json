@@ -1,0 +1,10 @@
+{
+  "appId": "ch.flonix.app",
+  "appName": "Flonix",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0b0716", "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "StatusBar": { "overlaysWebView": false, "style": "DARK", "backgroundColor": "#0b0716" }
+  }
+}

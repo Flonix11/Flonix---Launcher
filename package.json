@@ -1,0 +1,23 @@
+{
+  "name": "flonix-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flonix sur Android : compte, amis, connexion à ses PC et à ceux de ses amis",
+  "scripts": {
+    "prep": "node prep.js",
+    "sync": "node prep.js && cap sync android",
+    "apk": "node prep.js && cap sync android && cd android && gradlew.bat assembleDebug",
+    "ios": "echo Construit par GitHub (voir .github/workflows/ipa.yml)"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/device": "^8.0.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/screen-orientation": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4"
+  }
+}
