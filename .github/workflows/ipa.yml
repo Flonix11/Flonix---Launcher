@@ -21,7 +21,9 @@ jobs:
         env: { FLONIX_URL: '${{ secrets.FLONIX_URL }}', FLONIX_KEY: '${{ secrets.FLONIX_KEY }}' }
         run: |
           test -n "$FLONIX_KEY" || { echo "Secret FLONIX_KEY manquant"; exit 1; }
-          node -e "require('fs').writeFileSync('www/config.js','window.FLONIX_CFG = '+JSON.stringify({url:process.env.FLONIX_URL||'https://salons.flonix.ch',key:process.env.FLONIX_KEY})+';')"
+          node -e "const c=(v)=>String(v||'').trim().replace(/^[\"']+|[\"',]+$/g,'').trim();const url=c(process.env.FLONIX_URL)||'https://salons.flonix.ch';require('fs').writeFileSync('www/config.js','window.FLONIX_CFG = '+JSON.stringify({url,key:c(process.env.FLONIX_KEY)})+';')"
+          # vérifie la clé auprès du serveur : 200 = bonne, 403 = mauvaise
+          node -e "global.window={};eval(require('fs').readFileSync('www/config.js','utf8'));const c=window.FLONIX_CFG;fetch(c.url.replace(/\/+$/,'')+'/rooms',{headers:{'X-Flonix-Key':c.key}}).then(r=>{console.log('Test de la clé :',r.status,'(longueur',c.key.length+')');if(r.status!==200)process.exit(1)})"
       - name: Projet iOS
         run: npx cap add ios && npx cap sync ios
       - name: Icône, nom, version

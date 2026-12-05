@@ -94,8 +94,8 @@ function render() {
       <div class="brand"><img src="logo.png" alt=""><h1>FLONIX</h1><p>Ton PC, tes amis, tes jeux.<br>Où que tu sois.</p></div>
       <div class="glass form">
         <div class="seg"><button class="${reg ? '' : 'on'}" data-a="tab" data-m="login">Connexion</button><button class="${reg ? 'on' : ''}" data-a="tab" data-m="reg">Créer un compte</button></div>
-        <div class="field">${ic('at')}<input id="u" placeholder="Pseudo" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" value="${esc(S.lastUser || '')}"></div>
-        <div class="field">${ic('lock')}<input id="p" type="password" placeholder="Mot de passe${reg ? ' (6 caractères min.)' : ''}" maxlength="128"></div>
+        <div class="field">${ic('at')}<input id="u" placeholder="Pseudo" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(S.lastUser || '')}"></div>
+        <div class="field">${ic('lock')}<input id="p" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" placeholder="Mot de passe${reg ? ' (6 caractères min.)' : ''}" maxlength="128"></div>
         ${reg ? `<div class="field">${ic('lock')}<input id="p2" type="password" placeholder="Confirme le mot de passe" maxlength="128"></div>` : ''}
         <div class="err">${esc(S.err)}</div>
         <button class="btn-pri btn-big" data-a="go">${reg ? 'Créer mon compte' : 'Se connecter'}</button>
