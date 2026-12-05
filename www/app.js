@@ -462,12 +462,17 @@ const CORES = {
 };
 const EXT_CORE = { nes: 'fceumm', sfc: 'snes9x', smc: 'snes9x', gba: 'mgba', gb: 'gambatte', gbc: 'gambatte', md: 'genesis_plus_gx', gen: 'genesis_plus_gx', smd: 'genesis_plus_gx', sms: 'genesis_plus_gx', gg: 'genesis_plus_gx',
   n64: 'mupen64plus_next', z64: 'mupen64plus_next', v64: 'mupen64plus_next', cue: 'pcsx_rearmed', pbp: 'pcsx_rearmed', chd: 'pcsx_rearmed', nds: 'melonds', wad: 'prboom', pce: 'mednafen_pce', lnx: 'handy', cpr: 'cap32', dsk: 'cap32' };
-// dossiers du cloud → émulateur
-const DIR_CORE = [[/^(doom|freedoom)$/i, 'prboom'], [/^(nes|famicom)$/i, 'fceumm'], [/^(snes|sfc|supernintendo)$/i, 'snes9x'], [/^gba$/i, 'mgba'], [/^(gb|gbc|gameboy)$/i, 'gambatte'],
-  [/^(megadrive|genesis|md|mastersystem|sms|gamegear|gg)$/i, 'genesis_plus_gx'], [/^n64$/i, 'mupen64plus_next'], [/^(psx|ps1|playstation)$/i, 'pcsx_rearmed'], [/^nds$/i, 'melonds'], [/^(pce|pcengine)$/i, 'mednafen_pce'],
-  [/^(arcade|mame|fbneo|fba|neogeo|cps[123]?|atari)$/i, 'fbneo'], [/^(lynx|atari ?lynx)$/i, 'handy'], [/^(amstrad|amstrad ?cpc|cpc|gx4000)$/i, 'cap32']];
-// dossier le plus profond qui correspond (ex. « Atari/Atari Lynx » → Lynx, « Arcade/mame » → Arcade)
-const coreOfPath = (p) => { let core; for (const seg of String(p).split('/').slice(0, -1)) { const m = DIR_CORE.find(([re]) => re.test(seg)); if (m) core = m[1]; } return core; };
+// dossiers du cloud → émulateur (nom comparé sans espaces / tirets, ex. « Super Nintendo », « Gameboy Advance »)
+// null = console que le téléphone ne sait pas faire tourner (PS2, Saturn…) : ses jeux ne sont pas proposés
+const DIR_CORE = [[/^(doom|freedoom)$/, 'prboom'], [/^(nes|famicom|nintendoentertainmentsystem|nintendo8bits?)$/, 'fceumm'],
+  [/^(snes|sfc|supernintendo|superfamicom|supernes)$/, 'snes9x'], [/^(gba|gameboyadvance|gameboyadv)$/, 'mgba'], [/^(gb|gbc|gameboy|gameboycolou?r)$/, 'gambatte'],
+  [/^(megadrive|genesis|md|mastersystem|sms|gamegear|gg|sg1000|segamegadrive|segagenesis)$/, 'genesis_plus_gx'], [/^(n64|nintendo64)$/, 'mupen64plus_next'],
+  [/^(psx|ps1|playstation|playstation1|sonyplaystation)$/, 'pcsx_rearmed'], [/^(nds|ds|nintendods)$/, 'melonds'], [/^(pce|pcengine|turbografx|turbografx16|tg16)$/, 'mednafen_pce'],
+  [/^(arcade|mame|fbneo|fba|finalburn|neogeo|cps[123]?|atari)$/, 'fbneo'], [/^(lynx|atarilynx)$/, 'handy'], [/^(amstrad|amstradcpc|cpc|gx4000)$/, 'cap32'],
+  [/^(ps2|playstation2|ps3|playstation3|psp|pspmini|psvita|ps4|saturn|dreamcast|megacd|segacd|32x|sega32x|3ds|nintendo3ds|gamecube|nintendogamecube|gc|wii|wiiu|nintendowiiu|switch|nintendoswitch|famicomdisksystem|fds|pcenginecd|pcfx|neogeocd|cdi|amigacd32|jaguar|atari2600|atari5200|atari7800|virtualboy|images|videos|manuals|bios)$/, null]];
+// dossier le plus profond qui correspond (ex. « Nintendo/Super Nintendo » → Super Nintendo, « Arcade/mame » → Arcade, « Playstation/Playstation 2 » → rien)
+const dirKey = (seg) => String(seg).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+const coreOfPath = (p) => { let core; for (const seg of String(p).split('/').slice(0, -1)) { const k = dirKey(seg); const m = DIR_CORE.find(([re]) => re.test(k)); if (m) core = m[1]; } return core; };
 const extOf = (n) => (String(n).match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
 const prettyName = (n) => String(n).replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[[(][^\])]*[\])]/g, '').trim() || n;
 
@@ -556,7 +561,7 @@ function cloudGrid(todo) {
   const list = todo.filter((c) => (!S.cf || c.core === S.cf) && (!q || c.name.toLowerCase().includes(q) || c.file.toLowerCase().includes(q)));
   if (!list.length) return `<div class="empty">${ic('info')}Aucun jeu trouvé.</div>`;
   const shown = list.slice(0, S.cmax);
-  return `<div class="gmg">${shown.map((c) => romCard(c, `<i class="gm-dl">${S.dl[c.path] ? '…' : '⬇'}</i>`)).join('')}</div>` + (list.length > shown.length ? `<button class="btn-sm cmore" data-a="cmore">Afficher plus (${list.length - shown.length} restants)</button>` : '');
+  return `<div class="gmg">${shown.map((c) => romCard(c, `<i class="gm-dl">${S.dl[c.path] ? (S.dl[c.path].total ? Math.floor((S.dl[c.path].got / S.dl[c.path].total) * 100) + ' %' : '…') : '⬇'}</i>`)).join('')}</div>` + (list.length > shown.length ? `<button class="btn-sm cmore" data-a="cmore">Afficher plus (${list.length - shown.length} restants)</button>` : '');
 }
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'cq') return;
@@ -593,20 +598,59 @@ function pickCore(name) {
 }
 // téléchargement depuis le cloud
 function b64ToBlob(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u]); }
+// panneau de téléchargement (en bas de l'écran) : nom, barre, Mo reçus, vitesse, temps restant
+const mb = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' Go' : (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + ' Mo');
+const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min' : s >= 60 ? Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s' : Math.max(1, Math.round(s)) + ' s');
+function dlDock() {
+  let el = document.getElementById('dldock');
+  const all = Object.values(S.dl);
+  if (!all.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'dldock'; document.body.appendChild(el); }
+  el.innerHTML = all.map((d) => {
+    const p = d.total ? Math.min(100, (d.got / d.total) * 100) : 0;
+    const left = d.speed > 0 && d.total ? (d.total - d.got) / d.speed : 0;
+    const st = d.phase === 'save' ? 'Installation dans le téléphone…' : d.got ? `${mb(d.got)} / ${d.total ? mb(d.total) : '?'} · ${d.speed ? mb(d.speed) + '/s' : '…'}${left ? ' · reste ' + dur(left) : ''}` : 'Connexion au cloud…';
+    return `<div class="dl"><div class="dl-h"><b>⬇ ${esc(d.name)}</b><span>${d.phase === 'save' ? '100' : Math.floor(p)} %</span></div><div class="dl-bar${d.got || d.phase ? '' : ' wait'}"><i style="width:${d.phase === 'save' ? 100 : p}%"></i></div><small>${st}</small></div>`;
+  }).join('');
+}
+function dlStep(key, got, total) {
+  const d = S.dl[key]; if (!d) return;
+  const now = Date.now();
+  if (!d.t0) { d.t0 = now; d.g0 = got; }
+  if (now - d.t0 > 800) d.speed = (got - d.g0) / ((now - d.t0) / 1000); // vitesse moyenne depuis le début
+  d.got = got; if (total > 0) d.total = total;
+  dlDock();
+}
+if (P.FileTransfer && P.FileTransfer.addListener) P.FileTransfer.addListener('progress', (e) => { const k = Object.keys(S.dl).find((x) => S.dl[x].url === e.url) || Object.keys(S.dl)[0]; if (k && e.type !== 'upload') dlStep(k, e.bytes || 0, e.contentLength || 0); });
 async function cloudDownload(c) {
   if (S.dl[c.path]) return;
-  S.dl[c.path] = { got: 0, total: c.size }; render();
+  const url = CFG.url.replace(/\/+$/, '') + '/library/file?p=' + encodeURIComponent(c.path);
+  S.dl[c.path] = { name: c.name, got: 0, total: c.size, url }; render(); dlDock();
+  let tmp = '';
   try {
-    const url = CFG.url.replace(/\/+$/, '') + '/library/file?p=' + encodeURIComponent(c.path);
     const headers = { 'X-Flonix-Key': CFG.key, 'User-Agent': UA };
     if (S.token) headers.Authorization = 'Bearer ' + S.token; // cloud privé : réservé à son compte
     let blob;
-    if (P.CapacitorHttp) { const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', readTimeout: 600000 }); if (r.status !== 200) throw new Error('Erreur ' + r.status); blob = typeof r.data === 'string' ? b64ToBlob(r.data) : r.data; }
-    else { const r = await fetch(url, { headers }); if (!r.ok) throw new Error('Erreur ' + r.status); blob = await r.blob(); }
+    if (P.FileTransfer && P.Filesystem) { // natif : écrit directement dans un fichier, avec la progression
+      tmp = 'cloud-' + Date.now() + '.bin';
+      const { uri } = await P.Filesystem.getUri({ directory: 'CACHE', path: tmp });
+      try { await P.FileTransfer.downloadFile({ url, path: uri, headers, progress: true, connectTimeout: 20000, readTimeout: 120000 }); }
+      catch (e) { const st = e && e.data && e.data.httpStatus; throw new Error(st ? 'Erreur ' + st : (e && e.message) || 'connexion coupée'); }
+      S.dl[c.path].phase = 'save'; dlDock();
+      blob = await (await fetch(Cap.convertFileSrc(uri))).blob();
+    } else if (P.CapacitorHttp) { const r = await P.CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', readTimeout: 600000 }); if (r.status !== 200) throw new Error('Erreur ' + r.status); blob = typeof r.data === 'string' ? b64ToBlob(r.data) : r.data; }
+    else { // navigateur : lecture morceau par morceau
+      const r = await fetch(url, { headers }); if (!r.ok) throw new Error('Erreur ' + r.status);
+      const total = +r.headers.get('content-length') || c.size; const rd = r.body.getReader(); const parts = []; let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; dlStep(c.path, got, total); }
+      blob = new Blob(parts);
+    }
+    S.dl[c.path].phase = 'save'; dlDock();
     await romPut({ id: 'cloud:' + c.path, name: c.name, file: c.file, core: c.core, blob, added: Date.now(), source: 'cloud' });
-    toast('✅ ' + c.name + ' est prêt');
+    toast('✅ ' + c.name + ' est prêt : touche-le dans « Sur ce téléphone »');
   } catch (e) { toast('Téléchargement impossible : ' + errMsg(e), true); }
-  delete S.dl[c.path]; S.roms = null; render();
+  if (tmp && P.Filesystem) P.Filesystem.deleteFile({ directory: 'CACHE', path: tmp }).catch(() => {});
+  delete S.dl[c.path]; dlDock(); S.roms = null; render();
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
