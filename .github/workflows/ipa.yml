@@ -21,8 +21,7 @@ jobs:
         env: { FLONIX_URL: '${{ secrets.FLONIX_URL }}', FLONIX_KEY: '${{ secrets.FLONIX_KEY }}' }
         run: |
           test -n "$FLONIX_KEY" || { echo "Secret FLONIX_KEY manquant"; exit 1; }
-          node -e "require('fs').writeFileSync('www/config.js','window.FLONIX_CFG = '+JSON.stringify({url:process.env.FLONIX_URL||'https://salons.flonix.ch',key:process.env.FLONIX_KEY})+';
-')"
+          node -e "require('fs').writeFileSync('www/config.js','window.FLONIX_CFG = '+JSON.stringify({url:process.env.FLONIX_URL||'https://salons.flonix.ch',key:process.env.FLONIX_KEY})+';')"
       - name: Projet iOS
         run: npx cap add ios && npx cap sync ios
       - name: Icône, nom, version
