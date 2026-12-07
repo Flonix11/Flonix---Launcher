@@ -7,7 +7,7 @@ on:
     branches: [iphone]
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # les Mac Apple Silicon gratuits de GitHub sont souvent saturés
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
