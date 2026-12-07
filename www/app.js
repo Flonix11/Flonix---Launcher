@@ -575,13 +575,39 @@ const DIR_CORE = [[/^(doom|freedoom)$/, 'prboom'], [/^(nes|famicom|nintendoenter
 // dossier le plus profond qui correspond (ex. « Nintendo/Super Nintendo » → Super Nintendo, « Arcade/mame » → Arcade, « Playstation/Playstation 2 » → rien)
 const dirKey = (seg) => String(seg).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const coreOfPath = (p) => { let core; for (const seg of String(p).split('/').slice(0, -1)) { const k = dirKey(seg); const m = DIR_CORE.find(([re]) => re.test(k)); if (m) core = m[1]; } return core; };
-// fichiers acceptés dans le cloud, par émulateur (plus large que l'ajout depuis le téléphone : .bin, .iso, .7z…)
+// Cloud : même recherche que Flonix PC (retrobat.js SYS_ALIAS) : le nom de la console peut être n'importe où dans le
+// nom du dossier (« Jeux PS1 », « Sony - PlayStation », « Nintendo/Super Nintendo »), dossier le plus profond d'abord.
+// Consoles que le téléphone ne fait pas tourner : listées quand même (« Autres consoles », à jouer via le PC).
+const SYS_ALIAS = [
+  [/\b(doom|freedoom)\b/, 'prboom', 'Doom'],
+  [/\b(ps2|playstation ?2|sony playstation 2)\b/, null, 'PlayStation 2'], [/\b(ps3|playstation ?3)\b/, null, 'PlayStation 3'], [/\b(psp|playstation portable)\b/, null, 'PSP'],
+  [/\b(ps vita|psvita|vita)\b/, null, 'PS Vita'], [/\b(psx|ps1|psone|playstation ?1|playstation)\b/, 'pcsx_rearmed', 'PlayStation'],
+  [/\b(gamecube|game cube|ngc|gcn|gc)\b/, null, 'GameCube'], [/\b(wii u|wiiu)\b/, null, 'Wii U'], [/\bwii\b/, null, 'Wii'], [/\b(switch|nsw)\b/, null, 'Switch'],
+  [/\b(n64|nintendo 64)\b/, 'mupen64plus_next', 'N64'], [/\b(snes|super nintendo|super famicom|sfc|super nes)\b/, 'snes9x', 'SNES'],
+  [/\b(fds|famicom disk)\b/, 'fceumm', 'NES'], [/\b(nes|famicom|nintendo entertainment system)\b/, 'fceumm', 'NES'],
+  [/\b(gba|game ?boy advance)\b/, 'mgba', 'GBA'], [/\b(gbc|game ?boy colou?r)\b/, 'gambatte', 'GBC'], [/\b(gb|game ?boy)\b/, 'gambatte', 'GB'],
+  [/\b(3ds|nintendo 3ds)\b/, null, '3DS'], [/\b(nds|nintendo ds|ds)\b/, 'melonds', 'DS'],
+  [/\b(sega cd|mega cd|segacd|megacd)\b/, null, 'Mega-CD'], [/\b(32x|sega 32x)\b/, null, '32X'],
+  [/\b(mega ?drive|genesis|md)\b/, 'genesis_plus_gx', 'Mega Drive'], [/\b(master ?system|sms)\b/, 'genesis_plus_gx', 'Master System'], [/\b(game ?gear|gg)\b/, 'genesis_plus_gx', 'Game Gear'], [/\b(sg ?1000)\b/, 'genesis_plus_gx', 'SG-1000'],
+  [/\b(saturn)\b/, null, 'Saturn'], [/\b(dreamcast|dc)\b/, null, 'Dreamcast'],
+  [/\b(pc ?engine cd|turbografx cd|pce cd)\b/, null, 'PC Engine CD'], [/\b(pc ?engine|turbografx|tg16|pce)\b/, 'mednafen_pce', 'PC Engine'],
+  [/\b(atari ?lynx|lynx)\b/, 'handy', 'Lynx'], [/\b(atari ?2600|atari ?5200|atari ?7800|jaguar)\b/, null, 'Atari'],
+  [/\b(amstrad|cpc|gx4000)\b/, 'cap32', 'Amstrad'], [/\b(arcade|mame|fbneo|fba|final ?burn|neo ?geo|cps[123]?|atari)\b/, 'fbneo', 'Arcade'],
+  [/\b(xbox)\b/, null, 'Xbox'],
+];
+// → { core, sys } ; core null = console hors téléphone, undefined = dossier inconnu
+const sysInfo = (p) => {
+  const parts = String(p).split('/').slice(0, -1).reverse();
+  for (const part of parts) {
+    const k = String(part).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[_.\-]+/g, ' ');
+    for (const [re, core, sys] of SYS_ALIAS) if (re.test(k)) return { core, sys };
+  }
+  return { core: undefined, sys: '' };
+};
 const CLOUD_EXT = { fceumm: 'nes,fds,unf,unif', snes9x: 'sfc,smc,fig,swc', mgba: 'gba', gambatte: 'gb,gbc,sgb', genesis_plus_gx: 'md,gen,smd,bin,sms,gg,sg', mupen64plus_next: 'n64,z64,v64',
   pcsx_rearmed: 'cue,bin,iso,img,chd,pbp,m3u,ecm,mdf', melonds: 'nds', prboom: 'wad', mednafen_pce: 'pce', fbneo: 'zip', handy: 'lnx', cap32: 'dsk,cpr,sna' };
 const CLOUD_ANY = new Set(['zip', '7z']);
-const SKIP_EXT = new Set(['txt', 'nfo', 'jpg', 'jpeg', 'png', 'gif', 'xml', 'dat', 'pdf', 'mp4', 'db', 'ini', 'cfg', 'sav', 'srm', 'state', 'log', 'url', 'html', 'sfv', 'md5', 'ds_store']);
-// console « hors téléphone » (PS2, GameCube…) : nom du dossier le plus profond reconnu
-const sysOfPath = (p) => { let sys = ''; for (const seg of String(p).split('/').slice(0, -1)) { const k = dirKey(seg); if (DIR_CORE.some(([re, c]) => c === null && re.test(k)) && !/^(images|videos|manuals|bios)$/.test(k)) sys = seg; } return sys; };
+const SKIP_EXT = new Set(['txt', 'nfo', 'jpg', 'jpeg', 'png', 'gif', 'xml', 'dat', 'pdf', 'mp4', 'db', 'ini', 'cfg', 'sav', 'srm', 'state', 'log', 'url', 'html', 'sfv', 'md5', 'ds_store', 'nca', 'keys']);
 const extOf = (n) => (String(n).match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
 const prettyName = (n) => String(n).replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[[(][^\])]*[\])]/g, '').trim() || n;
 
@@ -624,12 +650,11 @@ async function loadGames(fresh) {
       S.cloud = (Array.isArray(list) ? list : []).map((f) => {
         const file = f.path.split('/').pop(), ext = extOf(file);
         if (!ext || SKIP_EXT.has(ext) || file.startsWith('.') || /\/(images|videos|manuals|media|bios|saves?)\//i.test('/' + f.path)) return null;
-        let core = coreOfPath(f.path);
+        const info = sysInfo(f.path);
+        let core = info.core;
         if (core === undefined) core = EXT_CORE[ext] || Object.keys(CLOUD_EXT).find((k) => k !== 'fbneo' && CLOUD_EXT[k].split(',').includes(ext));
-        if (core === null || core === undefined) {
-          const sys = sysOfPath(f.path); if (!sys) return null;
-          return { path: f.path, size: f.size, core: 'pc', sys, name: prettyName(file), file };
-        }
+        if (core === null) return { path: f.path, size: f.size, core: 'pc', sys: info.sys, name: prettyName(file), file };
+        if (core === undefined) return null;
         if (!(CLOUD_EXT[core] || '').split(',').includes(ext) && !CLOUD_ANY.has(ext)) return null;
         return { path: f.path, size: f.size, core, name: prettyName(file), file };
       }).filter(Boolean);
