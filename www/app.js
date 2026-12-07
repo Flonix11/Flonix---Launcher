@@ -63,6 +63,8 @@ const IC = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  stick: '<circle cx="12" cy="7" r="4"/><path d="M12 11v6"/><path d="M5 17h14a2 2 0 0 1 0 4H5a2 2 0 0 1 0-4z"/>',
+  screens: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M7.5 8.5h9l-2.5-2.5M16.5 11.5h-9l2.5 2.5"/>',
   play: '<path d="M7 4v16l13-8z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
@@ -318,12 +320,12 @@ async function onOffer(o) {
   pc.ontrack = (e) => { const v = $('#rv-v'); ms.addTrack(e.track); if (v.srcObject !== ms) v.srcObject = ms; try { e.receiver.jitterBufferTarget = 0; } catch { /* */ } try { e.receiver.playoutDelayHint = 0; } catch { /* */ } v.play().catch(() => {}); };
   pc.ondatachannel = (e) => {
     if (e.channel.label === 'in') { V.inp = e.channel; V.inp.binaryType = 'arraybuffer'; }
-    if (e.channel.label === 'kbm') { V.kbm = e.channel; V.kbm.onmessage = (m) => { try { const j = JSON.parse(m.data); if (j.t === 'pong') V.rtt = Math.round(performance.now() - j.at); if (j.t === 'games') showGames(j.list || []); if (j.t === 'cover') setCover(j.id, j.url); if (j.t === 'quitgame') toast(j.names && j.names.length ? '⏹ Fermé : ' + j.names.join(', ') : 'Aucun jeu lancé sur ton PC'); } catch { /* */ } }; }
+    if (e.channel.label === 'kbm') { V.kbm = e.channel; V.kbm.onmessage = (m) => { try { const j = JSON.parse(m.data); if (j.t === 'pong') V.rtt = Math.round(performance.now() - j.at); if (j.t === 'games') showGames(j.list || []); if (j.t === 'cover') setCover(j.id, j.url); if (j.t === 'screen') toast(j.n > 1 ? `🖥 Écran ${j.i + 1} / ${j.n}` : 'Un seul écran sur ce PC'); if (j.t === 'quitgame') toast(j.names && j.names.length ? '⏹ Fermé : ' + j.names.join(', ') : 'Aucun jeu lancé sur ton PC'); } catch { /* */ } }; }
   };
   pc.onconnectionstatechange = () => {
     if (!V) return;
     const s = pc.connectionState;
-    if (s === 'connected') { V.connected = true; wait(null); dimTop(); if (P.FlonixPerf && can('pad')) P.FlonixPerf.padCapture({ on: true }).catch(() => {}); $('#rv-kb').style.display = can('kbm') ? '' : 'none'; $('#rv-gm').hidden = !V.self; $('#rv-stop').hidden = !V.self; $('#rv-vp').hidden = !can('pad'); vpadShow(S.vpad); }
+    if (s === 'connected') { V.connected = true; wait(null); dimTop(); if (P.FlonixPerf && can('pad')) P.FlonixPerf.padCapture({ on: true }).catch(() => {}); $('#rv-kb').style.display = can('kbm') ? '' : 'none'; $('#rv-gm').hidden = !V.self; $('#rv-stop').hidden = !V.self; $('#rv-vp').hidden = !can('pad'); $('#rv-scr').hidden = !can('kbm'); vpadShow(S.vpad); }
     if (s === 'failed') viewEnd('Les deux réseaux n’arrivent pas à se joindre directement.');
   };
   try {
@@ -343,13 +345,15 @@ async function closeView() {
   try { v.lock && v.lock.release(); } catch { /* */ }
   try { if (P.FlonixPerf) { P.FlonixPerf.padCapture({ on: false }); P.FlonixPerf.release(); } } catch { /* */ }
   NP = null;
-  $('#rv-v').srcObject = null; $('#rv').hidden = true; $('#rv-keys').hidden = true; $('#rv-games').hidden = true; $('#rv-gm').hidden = true; $('#rv-stop').hidden = true; $('#rv-vp').hidden = true; vpadShow(false, true); $('#rv-cursor').style.display = 'none';
+  $('#rv-v').srcObject = null; $('#rv').hidden = true; $('#rv-keys').hidden = true; $('#rv-games').hidden = true; $('#rv-gm').hidden = true; $('#rv-stop').hidden = true; $('#rv-vp').hidden = true; $('#rv-scr').hidden = true; vpadShow(false, true); $('#rv-cursor').style.display = 'none';
   try { if (P.ScreenOrientation) await P.ScreenOrientation.unlock(); } catch { /* */ }
   try { if (P.StatusBar) await P.StatusBar.show(); } catch { /* */ }
   render();
 }
 $('#rv-kb').innerHTML = ic('kb'); $('#rv-snd').innerHTML = ic('mute'); $('#rv-q').innerHTML = ic('x');
-$('#rv-gm').innerHTML = ic('pad'); $('#rv-stop').innerHTML = ic('stop');
+$('#rv-gm').innerHTML = ic('pad'); $('#rv-stop').innerHTML = ic('stop'); $('#rv-scr').innerHTML = ic('screens');
+// écran suivant du PC (2 écrans ou plus)
+$('#rv-scr').onclick = () => { if (V && V.kbm && V.kbm.readyState === 'open') V.kbm.send(JSON.stringify({ t: 'screen' })); dimTop(); };
 // fermer le jeu en cours sur son PC (pas de clavier sous la main pour Alt+F4)
 $('#rv-stop').onclick = () => { if (!V || !V.kbm || V.kbm.readyState !== 'open') return; if (confirm('Fermer le jeu en cours sur ton PC ?')) V.kbm.send(JSON.stringify({ t: 'quitgame' })); }; $('#rv-gx').innerHTML = ic('x');
 // mes jeux : liste demandée au PC (seulement le sien), lancement à distance
@@ -461,7 +465,7 @@ function vpadShow(on, keep) {
   const c = $('#rv-vpad');
   if (!keep) { S.vpad = !!on; store.set('flonix.vpad', on ? '1' : null); }
   c.hidden = !on; VP.touch.clear(); VP.mask = 0; VP.lx = VP.ly = VP.rx = VP.ry = 0;
-  $('#rv-vp').innerHTML = ic('pad'); $('#rv-vp').classList.toggle('on', !!on);
+  $('#rv-vp').innerHTML = ic('stick'); $('#rv-vp').classList.toggle('on', !!on);
   if (on) vpadDraw();
   loop();
 }
@@ -571,6 +575,13 @@ const DIR_CORE = [[/^(doom|freedoom)$/, 'prboom'], [/^(nes|famicom|nintendoenter
 // dossier le plus profond qui correspond (ex. « Nintendo/Super Nintendo » → Super Nintendo, « Arcade/mame » → Arcade, « Playstation/Playstation 2 » → rien)
 const dirKey = (seg) => String(seg).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const coreOfPath = (p) => { let core; for (const seg of String(p).split('/').slice(0, -1)) { const k = dirKey(seg); const m = DIR_CORE.find(([re]) => re.test(k)); if (m) core = m[1]; } return core; };
+// fichiers acceptés dans le cloud, par émulateur (plus large que l'ajout depuis le téléphone : .bin, .iso, .7z…)
+const CLOUD_EXT = { fceumm: 'nes,fds,unf,unif', snes9x: 'sfc,smc,fig,swc', mgba: 'gba', gambatte: 'gb,gbc,sgb', genesis_plus_gx: 'md,gen,smd,bin,sms,gg,sg', mupen64plus_next: 'n64,z64,v64',
+  pcsx_rearmed: 'cue,bin,iso,img,chd,pbp,m3u,ecm,mdf', melonds: 'nds', prboom: 'wad', mednafen_pce: 'pce', fbneo: 'zip', handy: 'lnx', cap32: 'dsk,cpr,sna' };
+const CLOUD_ANY = new Set(['zip', '7z']);
+const SKIP_EXT = new Set(['txt', 'nfo', 'jpg', 'jpeg', 'png', 'gif', 'xml', 'dat', 'pdf', 'mp4', 'db', 'ini', 'cfg', 'sav', 'srm', 'state', 'log', 'url', 'html', 'sfv', 'md5', 'ds_store']);
+// console « hors téléphone » (PS2, GameCube…) : nom du dossier le plus profond reconnu
+const sysOfPath = (p) => { let sys = ''; for (const seg of String(p).split('/').slice(0, -1)) { const k = dirKey(seg); if (DIR_CORE.some(([re, c]) => c === null && re.test(k)) && !/^(images|videos|manuals|bios)$/.test(k)) sys = seg; } return sys; };
 const extOf = (n) => (String(n).match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
 const prettyName = (n) => String(n).replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s*[[(][^\])]*[\])]/g, '').trim() || n;
 
@@ -609,17 +620,24 @@ async function loadGames(fresh) {
   if (S.cloudOk && (fresh || !S.cloud)) {
     try {
       const list = await api('GET', '/library' + (fresh ? '?fresh=1' : ''), null, 180000);
+      // toutes les consoles : dossier reconnu, sinon extension du fichier ; consoles que le téléphone ne fait pas tourner = listées quand même
       S.cloud = (Array.isArray(list) ? list : []).map((f) => {
-        const core = coreOfPath(f.path);
-        const ext = extOf(f.path);
-        if (!core || !(EXT_CORE[ext] === core || ext === 'zip' || (core === 'prboom' && ext === 'wad'))) return null;
-        return { path: f.path, size: f.size, core, name: prettyName(f.path.split('/').pop()), file: f.path.split('/').pop() };
+        const file = f.path.split('/').pop(), ext = extOf(file);
+        if (!ext || SKIP_EXT.has(ext) || file.startsWith('.') || /\/(images|videos|manuals|media|bios|saves?)\//i.test('/' + f.path)) return null;
+        let core = coreOfPath(f.path);
+        if (core === undefined) core = EXT_CORE[ext] || Object.keys(CLOUD_EXT).find((k) => k !== 'fbneo' && CLOUD_EXT[k].split(',').includes(ext));
+        if (core === null || core === undefined) {
+          const sys = sysOfPath(f.path); if (!sys) return null;
+          return { path: f.path, size: f.size, core: 'pc', sys, name: prettyName(file), file };
+        }
+        if (!(CLOUD_EXT[core] || '').split(',').includes(ext) && !CLOUD_ANY.has(ext)) return null;
+        return { path: f.path, size: f.size, core, name: prettyName(file), file };
       }).filter(Boolean);
     } catch (e) { S.cloud = []; S.cloudErr = errMsg(e); }
   }
   if (S.tab === 'games' && $('#rv').hidden) render();
 }
-const romCard = (r, extra = '') => { const c = CORES[r.core] || { c: '?', h: 260, n: '' }; return `<button class="gm" data-a="${extra ? 'cdl' : 'play'}" data-id="${esc(r.id || r.path)}" style="--h:${c.h}"><span class="gm-c">${esc(c.c)}</span><span class="gm-n">${esc(r.name)}</span><small>${esc(c.n)}${r.size ? ' · ' + fmtSize(r.size) : ''}</small>${extra}</button>`; };
+const romCard = (r, extra = '') => { const c = r.core === 'pc' ? { c: 'PC', h: 200, n: r.sys + ' · via ton PC' } : CORES[r.core] || { c: '?', h: 260, n: '' }; return `<button class="gm" data-a="${extra ? 'cdl' : 'play'}" data-id="${esc(r.id || r.path)}" style="--h:${c.h}"><span class="gm-c">${esc(c.c)}</span><span class="gm-n">${esc(r.name)}</span><small>${esc(c.n)}${r.size ? ' · ' + fmtSize(r.size) : ''}</small>${extra}</button>`; };
 function gamesHtml() {
   if (S.roms == null) { loadGames(); return '<div class="hello">Jeux</div><div class="spin"></div>'; }
   const local = S.roms;
@@ -643,10 +661,10 @@ function gamesHtml() {
     if (!todo.length) h += `<div class="empty">${ic('shield')}Tous les jeux du cloud sont sur ton téléphone ✓</div>`;
     else {
       // beaucoup de jeux : filtre par console + recherche, affichage par paquets
-      const cores = [...new Set(todo.map((c) => c.core))];
-      if (!cores.includes('pcsx_rearmed')) cores.push('pcsx_rearmed'); // PlayStation toujours visible, même sans jeu
+      // toutes les consoles toujours proposées (même à 0 jeu), plus « Autres consoles » (à jouer via le PC)
+      const cores = [...Object.keys(CORES), 'pc'];
       if (cores.length > 1 || todo.length > 40) {
-        h += `<div class="cfil">${['', ...cores].map((k) => `<button class="btn-sm${(S.cf || '') === k ? ' on' : ''}" data-a="cf" data-c="${k}">${k ? esc((CORES[k] || {}).n || k) + ' · ' + todo.filter((c) => c.core === k).length : 'Tout · ' + todo.length}</button>`).join('')}</div>`;
+        h += `<div class="cfil">${['', ...cores].map((k) => `<button class="btn-sm${(S.cf || '') === k ? ' on' : ''}" data-a="cf" data-c="${k}">${k ? esc(k === 'pc' ? 'Autres consoles' : (CORES[k] || {}).n || k) + ' · ' + todo.filter((c) => c.core === k).length : 'Tout · ' + todo.length}</button>`).join('')}</div>`;
         h += `<div class="field">${ic('search')}<input id="cq" type="search" placeholder="Rechercher un jeu" value="${esc(S.cq || '')}" autocapitalize="off" spellcheck="false"></div>`;
       }
       h += `<div id="cgrid">${cloudGrid(todo)}</div><p class="pending">Touche un jeu pour le télécharger sur ton téléphone.</p>`;
@@ -658,7 +676,7 @@ S.cmax = 120;
 function cloudGrid(todo) {
   const q = (S.cq || '').toLowerCase().trim();
   const list = todo.filter((c) => (!S.cf || c.core === S.cf) && (!q || c.name.toLowerCase().includes(q) || c.file.toLowerCase().includes(q)));
-  if (!list.length) return `<div class="empty">${ic('info')}${S.cf === 'pcsx_rearmed' && !q ? 'Aucun jeu PlayStation dans ton cloud pour l’instant. Mets-les dans un dossier « Playstation/Playstation 1 » (ou PS1, PSX) : .chd, .pbp ou .zip (cue + bin).' : 'Aucun jeu trouvé.'}</div>`;
+  if (!list.length) return `<div class="empty">${ic('info')}${S.cf && !q ? 'Aucun jeu de cette console dans ton cloud.' : 'Aucun jeu trouvé.'}</div>`;
   const shown = list.slice(0, S.cmax);
   return `<div class="gmg">${shown.map((c) => romCard(c, `<i class="gm-dl">${S.dl[c.path] ? (S.dl[c.path].total ? Math.floor((S.dl[c.path].got / S.dl[c.path].total) * 100) + ' %' : '…') : '⬇'}</i>`)).join('')}</div>` + (list.length > shown.length ? `<button class="btn-sm cmore" data-a="cmore">Afficher plus (${list.length - shown.length} restants)</button>` : '');
 }
@@ -762,7 +780,7 @@ document.addEventListener('click', async (e) => {
   if (d.a === 'cmore') { S.cmax += 240; render(); }
   if (d.a === 'play' && S.lpDone) { S.lpDone = false; return; }
   if (d.a === 'play') location.href = 'emu.html#' + encodeURIComponent(d.id);
-  if (d.a === 'cdl') { const c = (S.cloud || []).find((x) => x.path === d.id); if (c) cloudDownload(c); }
+  if (d.a === 'cdl') { const c = (S.cloud || []).find((x) => x.path === d.id); if (c && c.core === 'pc') { toast(`${c.sys} : le téléphone ne peut pas le faire tourner. Accueil › Jouer sur ton PC › Mes jeux.`, true); return; } if (c) cloudDownload(c); }
   if (d.a === 'cref') { S.cloud = null; render(); loadGames(true); }
   if (d.a === 'cunlock') {
     const code = ($('#ccode') || {}).value || '';
