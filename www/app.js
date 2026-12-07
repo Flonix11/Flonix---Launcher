@@ -402,7 +402,7 @@ const rv = $('#rv');
 rv.addEventListener('touchstart', (e) => {
   if (e.target.closest('#rv-top, #rv-keys, #rv-wait, #rv-games, #rv-vpad')) return;
   e.preventDefault(); dimTop();
-  if (!can('kbm') || (V && V.want === 'tv')) return;
+  if (!can('kbm')) return; // mode Jouer aussi : toucher = clic (menus du mode TV au doigt)
   if (e.touches.length === 2) { tch = { two: true, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; return; }
   const t = e.touches[0];
   tch = { x: t.clientX, y: t.clientY, t: Date.now(), moved: false, long: setTimeout(() => { if (tch && !tch.moved) { const p = relPos(tch.x, tch.y); send({ t: 'm', ...p }); send({ t: 'd', b: 2 }); send({ t: 'u', b: 2 }); tch.done = true; if (navigator.vibrate) navigator.vibrate(30); } }, 550) };
