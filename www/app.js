@@ -49,6 +49,7 @@ async function boot() {
   S.token = (await store.get('flonix.token')) || '';
   S.quality = (await store.get('flonix.quality')) || 'fast';
   S.player = (await store.get('flonix.player')) || 'native';
+  S.vpad = (await store.get('flonix.vpad')) === '1';
   S.name = (await store.get('flonix.name')) || '';
   if (P.App) P.App.addListener('backButton', () => { if (!$('#rv').hidden) closeView(); else if (P.App.minimizeApp) P.App.minimizeApp(); });
   if (S.token) { S.mode = 'home'; startLoops(); }
@@ -219,16 +220,21 @@ async function expired() { const f = +(await store.get('flonix.first401')) || 0;
 async function forget() { S.lastUser = S.name; S.token = ''; S.me = null; S.mode = 'login'; await store.set('flonix.token', null); stopLoops(); render(); }
 
 // réveil d'un PC : le serveur envoie le paquet, puis on surveille jusqu'à ce que Flonix PC réapparaisse en ligne
+function wakeLocal(id) { // en plus du serveur : le téléphone envoie lui-même le paquet s'il est sur le Wi-Fi de la maison
+  const w = ((S.me && S.me.sleeping) || []).find((d) => d.id === id);
+  if (w && w.mac && P.FlonixPerf && P.FlonixPerf.wol) P.FlonixPerf.wol({ mac: w.mac, bcast: w.bcast || '255.255.255.255' }).catch(() => {});
+}
 async function wakePc(id) {
   S.waking = S.waking || {};
-  await api('POST', '/wake', { id });
+  wakeLocal(id);
+  try { await api('POST', '/wake', { id }); } catch (e) { if (!(P.FlonixPerf && P.FlonixPerf.wol)) throw e; }
   S.waking[id] = Date.now(); render(); toast('⏻ Réveil envoyé à ton PC');
   const t0 = Date.now();
   while (Date.now() - t0 < 90000) {
     await new Promise((r) => setTimeout(r, 3000));
     try { await presence(); } catch { /* */ }
     if ((S.me && S.me.mine || []).some((d) => d.id === id)) { delete S.waking[id]; render(); toast('✅ Ton PC est réveillé'); return; }
-    if (Date.now() - t0 > 30000 && Date.now() - t0 < 33500) { try { await api('POST', '/wake', { id }); } catch { /* */ } } // 2e essai
+    if (Date.now() - t0 > 30000 && Date.now() - t0 < 33500) { wakeLocal(id); try { await api('POST', '/wake', { id }); } catch { /* */ } } // 2e essai
   }
   delete S.waking[id]; render();
   toast('Ton PC ne répond pas. Vérifie qu’il est branché au réseau par câble et que Flonix est ouvert.', true);
@@ -243,7 +249,8 @@ async function presence() {
 function startLoops() {
   stopLoops();
   presence().then(() => store.set('flonix.first401', null)).catch((e) => { if (e.status === 401 && /Session expirée/.test(e.message)) expired(); });
-  presT = setInterval(() => presence().catch(() => {}), 30000);
+  // appli ouverte : toutes les 15 s (le serveur prévient aussi dès qu'un PC part en veille ou revient)
+  presT = setInterval(() => { if (!document.hidden) presence().catch(() => {}); }, 15000);
   const run = ++pollRun;
   (async () => {
     while (run === pollRun && S.token) {
@@ -316,7 +323,7 @@ async function onOffer(o) {
   pc.onconnectionstatechange = () => {
     if (!V) return;
     const s = pc.connectionState;
-    if (s === 'connected') { V.connected = true; wait(null); dimTop(); if (P.FlonixPerf && can('pad')) P.FlonixPerf.padCapture({ on: true }).catch(() => {}); $('#rv-kb').style.display = can('kbm') ? '' : 'none'; $('#rv-gm').hidden = !V.self; $('#rv-stop').hidden = !V.self; }
+    if (s === 'connected') { V.connected = true; wait(null); dimTop(); if (P.FlonixPerf && can('pad')) P.FlonixPerf.padCapture({ on: true }).catch(() => {}); $('#rv-kb').style.display = can('kbm') ? '' : 'none'; $('#rv-gm').hidden = !V.self; $('#rv-stop').hidden = !V.self; $('#rv-vp').hidden = !can('pad'); vpadShow(S.vpad); }
     if (s === 'failed') viewEnd('Les deux réseaux n’arrivent pas à se joindre directement.');
   };
   try {
@@ -336,7 +343,7 @@ async function closeView() {
   try { v.lock && v.lock.release(); } catch { /* */ }
   try { if (P.FlonixPerf) { P.FlonixPerf.padCapture({ on: false }); P.FlonixPerf.release(); } } catch { /* */ }
   NP = null;
-  $('#rv-v').srcObject = null; $('#rv').hidden = true; $('#rv-keys').hidden = true; $('#rv-games').hidden = true; $('#rv-gm').hidden = true; $('#rv-stop').hidden = true; $('#rv-cursor').style.display = 'none';
+  $('#rv-v').srcObject = null; $('#rv').hidden = true; $('#rv-keys').hidden = true; $('#rv-games').hidden = true; $('#rv-gm').hidden = true; $('#rv-stop').hidden = true; $('#rv-vp').hidden = true; vpadShow(false, true); $('#rv-cursor').style.display = 'none';
   try { if (P.ScreenOrientation) await P.ScreenOrientation.unlock(); } catch { /* */ }
   try { if (P.StatusBar) await P.StatusBar.show(); } catch { /* */ }
   render();
@@ -374,7 +381,7 @@ setInterval(async () => {
   if (V.kbm && V.kbm.readyState === 'open') V.kbm.send(JSON.stringify({ t: 'ping', at: performance.now() }));
   let fps = null; try { (await V.pc.getStats()).forEach((s) => { if (s.type === 'inbound-rtp' && s.kind === 'video') fps = s.framesPerSecond; }); } catch { /* */ }
   $('#rv-dot').className = 'dot ' + (V.rtt == null ? '' : V.rtt < 70 ? 'ok' : V.rtt < 140 ? '' : 'bad');
-  $('#rv-t').textContent = `${V.name} · ${MODES[V.mode] || ''}${V.rtt != null ? ' · ' + V.rtt + ' ms' : ''}${fps ? ' · ' + Math.round(fps) + ' i/s' : ''}${can('pad') && !pad() && !NP ? ' · branche une manette' : ''}`;
+  $('#rv-t').textContent = `${V.name} · ${MODES[V.mode] || ''}${V.rtt != null ? ' · ' + V.rtt + ' ms' : ''}${fps ? ' · ' + Math.round(fps) + ' i/s' : ''}${can('pad') && !pad() && !NP && !S.vpad ? ' · branche une manette ou 🎮' : ''}`;
 }, 1000);
 
 /* ---- tactile → souris : toucher = clic, glisser = déplacer, appui long = clic droit, 2 doigts = molette ---- */
@@ -389,7 +396,7 @@ function cursorAt(x, y) { const c = $('#rv-cursor'); c.style.display = 'block'; 
 let tch = null;
 const rv = $('#rv');
 rv.addEventListener('touchstart', (e) => {
-  if (e.target.closest('#rv-top, #rv-keys, #rv-wait, #rv-games')) return;
+  if (e.target.closest('#rv-top, #rv-keys, #rv-wait, #rv-games, #rv-vpad')) return;
   e.preventDefault(); dimTop();
   if (!can('kbm') || (V && V.want === 'tv')) return;
   if (e.touches.length === 2) { tch = { two: true, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; return; }
@@ -428,13 +435,104 @@ let lastBuf = '', lastSend = 0;
 // manette lue par Android (toutes les touches) : envoyée dès qu'elle change
 let NP = null;
 if (P.FlonixPerf && P.FlonixPerf.addListener) P.FlonixPerf.addListener('pad', (d) => { NP = d; loop(); });
-function padState() {
+function physState() {
   if (NP) return { mask: NP.b >>> 0, lx: NP.lx, ly: NP.ly, rx: NP.rx, ry: NP.ry, lt: NP.lt, rt: NP.rt };
   const gp = pad(); if (!gp) return null;
   let mask = 0;
   gp.buttons.forEach((b, i) => { if (i < 17 && (b.pressed || b.value > 0.5)) mask |= (1 << i); });
   return { mask, lx: gp.axes[0] || 0, ly: gp.axes[1] || 0, rx: gp.axes[2] || 0, ry: gp.axes[3] || 0, lt: (gp.buttons[6] && gp.buttons[6].value) || 0, rt: (gp.buttons[7] && gp.buttons[7].value) || 0 };
 }
+// vraie manette + manette tactile ensemble
+function padState() {
+  const p = physState();
+  if (!S.vpad) return p;
+  const v = VP, z = { mask: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 }, q = p || z;
+  const lOn = v.lx || v.ly, rOn = v.rx || v.ry;
+  return { mask: (q.mask | v.mask) >>> 0, lx: lOn ? v.lx : q.lx, ly: lOn ? v.ly : q.ly, rx: rOn ? v.rx : q.rx, ry: rOn ? v.ry : q.ry, lt: Math.max(q.lt, v.mask & 64 ? 1 : 0), rt: Math.max(q.rt, v.mask & 128 ? 1 : 0) };
+}
+
+/* ---- manette tactile (bouton 🎮 de la barre ; même disposition que le lecteur natif VirtualPadView.java) ---- */
+const VP = { mask: 0, lx: 0, ly: 0, rx: 0, ry: 0, touch: new Map(), last: [0, 0] };
+const VBTN = [[0, .875, .80, .075, 'A'], [1, .945, .64, .075, 'B'], [2, .805, .64, .075, 'X'], [3, .875, .48, .075, 'Y'],
+  [6, .075, .12, .065, 'LT'], [4, .175, .12, .065, 'LB'], [5, .825, .12, .065, 'RB'], [7, .925, .12, .065, 'RT'],
+  [8, .42, .90, .05, '⧉'], [16, .50, .90, .05, '◎'], [9, .58, .90, .05, '≡']];
+const VDPAD = [.27, .78, .13], VSTICK = [[.11, .55, .16], [.70, .78, .15]];
+function vpadShow(on, keep) {
+  const c = $('#rv-vpad');
+  if (!keep) { S.vpad = !!on; store.set('flonix.vpad', on ? '1' : null); }
+  c.hidden = !on; VP.touch.clear(); VP.mask = 0; VP.lx = VP.ly = VP.rx = VP.ry = 0;
+  $('#rv-vp').innerHTML = ic('pad'); $('#rv-vp').classList.toggle('on', !!on);
+  if (on) vpadDraw();
+  loop();
+}
+$('#rv-vp').onclick = () => { vpadShow(!S.vpad); toast(S.vpad ? '🎮 Manette tactile affichée' : 'Manette tactile cachée'); dimTop(); };
+function vpadSize() { const c = $('#rv-vpad'), r = c.getBoundingClientRect(), d = devicePixelRatio || 1; if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } return { W: r.width, H: r.height, d }; }
+function vpadDraw() {
+  const c = $('#rv-vpad'); if (c.hidden) return;
+  const { W, H, d } = vpadSize(), g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+  g.lineWidth = H * 0.006; g.strokeStyle = 'rgba(255,255,255,.6)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${H * 0.045}px system-ui, sans-serif`;
+  const on = (i) => VP.mask & (1 << i), purple = 'rgba(139,92,246,.8)', dark = 'rgba(0,0,0,.2)';
+  for (const [i, x, y, r, t] of VBTN) { g.beginPath(); g.arc(x * W, y * H, r * H, 0, 7); g.fillStyle = on(i) ? purple : dark; g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.87)'; g.fillText(t, x * W, y * H); }
+  const dx = VDPAD[0] * W, dy = VDPAD[1] * H, dr = VDPAD[2] * H, a = dr * 0.36;
+  for (const [i, ox, oy] of [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]]) {
+    const cx = dx + ox * dr * 0.62, cy = dy + oy * dr * 0.62;
+    g.beginPath(); g.roundRect(cx - a, cy - a, a * 2, a * 2, a * 0.3); g.fillStyle = on(i) ? purple : dark; g.fill(); g.stroke();
+  }
+  VSTICK.forEach(([sx, sy, sr], s) => {
+    sx *= W; sy *= H; sr *= H;
+    g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fillStyle = 'rgba(0,0,0,.15)'; g.fill(); g.stroke();
+    const kx = s ? VP.rx : VP.lx, ky = s ? VP.ry : VP.ly;
+    g.beginPath(); g.arc(sx + kx * sr * 0.6, sy + ky * sr * 0.6, sr * 0.42, 0, 7); g.fillStyle = on(10 + s) ? 'rgba(139,92,246,.93)' : 'rgba(255,255,255,.53)'; g.fill();
+  });
+}
+addEventListener('resize', () => setTimeout(vpadDraw, 100));
+function vpadHit(x, y, W, H) {
+  for (let s = 0; s < 2; s++) if (Math.hypot(x - VSTICK[s][0] * W, y - VSTICK[s][1] * H) <= VSTICK[s][2] * H * 1.3) return { k: 's', s };
+  if (Math.hypot(x - VDPAD[0] * W, y - VDPAD[1] * H) <= VDPAD[2] * H * 1.25) return { k: 'd' };
+  for (const [i, bx, by, r] of VBTN) if (Math.hypot(x - bx * W, y - by * H) <= r * H * 1.25) return { k: 'b', i };
+  return null;
+}
+function vpadDir(x, y, W, H) {
+  const ddx = x - VDPAD[0] * W, ddy = y - VDPAD[1] * H;
+  if (Math.hypot(ddx, ddy) < VDPAD[2] * H * 0.25) return 0;
+  const a = Math.atan2(ddy, ddx) * 180 / Math.PI; let m = 0;
+  if (a > -67.5 && a < 67.5) m |= 1 << 15; if (a > 22.5 && a < 157.5) m |= 1 << 13;
+  if (a > 112.5 || a < -112.5) m |= 1 << 14; if (a > -157.5 && a < -22.5) m |= 1 << 12;
+  return m;
+}
+function vpadStick(s, x, y, W, H) {
+  const r = VSTICK[s][2] * H; let vx = (x - VSTICK[s][0] * W) / r, vy = (y - VSTICK[s][1] * H) / r; const l = Math.hypot(vx, vy);
+  if (l > 1) { vx /= l; vy /= l; }
+  if (s) { VP.rx = vx; VP.ry = vy; } else { VP.lx = vx; VP.ly = vy; }
+}
+function vpadTouch(e) {
+  e.preventDefault(); e.stopPropagation();
+  const r = $('#rv-vpad').getBoundingClientRect(), W = r.width, H = r.height;
+  for (const t of e.changedTouches) {
+    const x = t.clientX - r.left, y = t.clientY - r.top;
+    if (e.type === 'touchstart') {
+      const h = vpadHit(x, y, W, H);
+      if (!h) { dimTop(); continue; }
+      if (h.k === 's') { const now = Date.now(); h.l3 = now - VP.last[h.s] < 300; VP.last[h.s] = now; vpadStick(h.s, x, y, W, H); }
+      if (h.k === 'd') h.m = vpadDir(x, y, W, H);
+      if (h.k === 'b' && navigator.vibrate) navigator.vibrate(12);
+      VP.touch.set(t.identifier, h);
+    } else if (e.type === 'touchmove') {
+      const h = VP.touch.get(t.identifier); if (!h) continue;
+      if (h.k === 's') vpadStick(h.s, x, y, W, H);
+      if (h.k === 'd') h.m = vpadDir(x, y, W, H);
+      if (h.k === 'b') { const n = vpadHit(x, y, W, H); if (n && n.k === 'b') h.i = n.i; } // glisser d'un bouton à l'autre
+    } else {
+      const h = VP.touch.get(t.identifier); VP.touch.delete(t.identifier);
+      if (h && h.k === 's') { if (h.s) VP.rx = VP.ry = 0; else VP.lx = VP.ly = 0; }
+    }
+  }
+  let m = 0;
+  for (const h of VP.touch.values()) { if (h.k === 'b') m |= 1 << h.i; if (h.k === 'd') m |= h.m; if (h.k === 's' && h.l3) m |= 1 << (10 + h.s); }
+  VP.mask = m; vpadDraw(); loop();
+}
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) $('#rv-vpad').addEventListener(ev, vpadTouch, { passive: false });
 // lue toutes les 4 ms (250 fois / s) au lieu d'une fois par image : un bouton part jusqu'à 15 ms plus tôt
 function loop() {
   const now = performance.now();

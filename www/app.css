@@ -136,6 +136,9 @@ input::placeholder { color: rgba(240,236,255,.38); }
 #rv-v { touch-action: none; }
 #rv video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #rv-cursor { transition: opacity .4s; position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #fff; background: rgba(168,85,247,.35); box-shadow: 0 0 10px rgba(168,85,247,.9); pointer-events: none; display: none; z-index: 2; }
+#rv-vpad { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)); height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); z-index: 3; touch-action: none; }
+#rv-vpad[hidden] { display: none !important; }
+#rv-top button.on { background: linear-gradient(135deg, #22d3ee, #8b5cf6); }
 #rv-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; gap: 6px; align-items: center; padding: 5px 5px 5px 14px; border-radius: 999px; background: rgba(12,9,24,.78); border: 1px solid var(--line); backdrop-filter: blur(14px); font-size: 13px; z-index: 5; transition: opacity .4s, transform .4s; white-space: nowrap; max-width: 94vw; }
 #rv-top.dim { opacity: 0; pointer-events: none; transform: translateY(-14px); }
 #rv-top #rv-t { overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
